@@ -1,2 +1,4 @@
 releases:
+  "@atls-ui-parts/icons": 1.0.1
+  "@atls-ui-parts/listbox": 0.1.2
   "@atls-ui-parts/progress": major
