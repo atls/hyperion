@@ -7,91 +7,18 @@ on:
     paths:
       - 'mobile/kmp/**'
 
-concurrency:
-  group: publish-kmp
-  queue: max
-
 permissions:
   contents: read
+  packages: write
 
 jobs:
-  bump:
-    if: github.event.pull_request.merged == true
-    runs-on: ubuntu-latest
-    env:
-      MERGE_COMMIT_SHA: ${{ github.event.pull_request.merge_commit_sha }}
-    outputs:
-      revision: ${{ steps.version.outputs.revision || steps.commit.outputs.commit-hash }}
-      version: ${{ steps.version.outputs.version }}
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: master
-          fetch-depth: 0
-          persist-credentials: false
-
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - uses: gradle/actions/setup-gradle@v5
-
-      - name: Prepare release version
-        id: version
-        working-directory: mobile/kmp
-        run: >-
-          ./gradlew --no-daemon bumpVersion -Pmodule=ui -Pbump=minor
-          -PkmpReleaseSource="$MERGE_COMMIT_SHA" -PversionOutputFile="$GITHUB_OUTPUT"
-
-      - uses: actions/create-github-app-token@v1
-        id: app-token
-        if: steps.version.outputs.revision == ''
-        with:
-          app-id: ${{ vars.ATLANTIS_SUPER_BOT_APP_ID }}
-          private-key: ${{ secrets.ATLANTIS_SUPER_BOT_PRIVATE_KEY }}
-
-      - name: Commit release version
-        id: commit
-        if: steps.version.outputs.revision == ''
-        uses: planetscale/ghcommit-action@v0.2.20
-        env:
-          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
-        with:
-          repo: ${{ github.repository }}
-          branch: master
-          file_pattern: mobile/kmp/ui/build.gradle.kts
-          commit_message: |-
-            chore(common): version bump to ${{ steps.version.outputs.version }}
-
-            KMP-Release-Source: ${{ github.event.pull_request.merge_commit_sha }}
-            KMP-Release-Version: ${{ steps.version.outputs.version }}
-
   publish:
-    needs: bump
+    if: github.event.pull_request.merged == true
     runs-on: macos-15
-    permissions:
-      contents: read
-      packages: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: atls/shared/.github/actions/publish/kmp@master
         with:
-          ref: ${{ needs.bump.outputs.revision }}
-          persist-credentials: false
-
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - uses: gradle/actions/setup-gradle@v5
-
-      - name: Verify and publish release
-        working-directory: mobile/kmp
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_VERSION: ${{ needs.bump.outputs.version }}
-          RELEASE_REVISION: ${{ needs.bump.outputs.revision }}
-        run: >-
-          ./gradlew --no-daemon --stacktrace :ui:publishAllPublicationsToGitHubPackagesRepository
-          -PkmpReleaseVersion="$RELEASE_VERSION" -PkmpReleaseRevision="$RELEASE_REVISION"
+          workingDirectory: mobile/kmp
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+          gradleArguments: >
+            :ui:publishAllPublicationsToGitHubPackagesRepository
