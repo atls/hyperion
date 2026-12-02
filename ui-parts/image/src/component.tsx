@@ -53,7 +53,7 @@ export const Image = (props: ImageProps) => {
         {state !== 'loaded' &&
           (fallbackContent === undefined ? (
             <>
-              <PlaceholderIcon className={fallbackIconStyles} height='auto' />
+              <PlaceholderIcon className={fallbackIconStyles} height={undefined} />
               {state === 'error' && errorDescription && (
                 <span className={descriptionStyles} style={shape.fallback.typography}>
                   {errorDescription}
