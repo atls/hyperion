@@ -1,24 +1,85 @@
 name: Publish KMP Library
 
 on:
-  pull_request:
+  pull_request_target:
     types: [closed]
     branches: [master]
     paths:
       - 'mobile/kmp/**'
 
+concurrency:
+  group: publish-kmp
+  queue: max
+
 permissions:
   contents: read
-  packages: write
 
 jobs:
-  publish:
+  bump:
     if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    env:
+      MERGE_COMMIT_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+    outputs:
+      revision: ${{ steps.version.outputs.revision || steps.commit.outputs.commit-hash }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: master
+          fetch-depth: 32
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v6.4.1
+
+      - name: Prepare release version
+        id: version
+        working-directory: mobile/kmp
+        run: >-
+          ./gradlew --no-daemon bumpVersion -Pmodule=ui -Pbump=minor
+          -PkmpReleaseSource="$MERGE_COMMIT_SHA" -PversionOutputFile="$GITHUB_OUTPUT"
+
+      - uses: actions/create-github-app-token@v3.4.0
+        id: app-token
+        if: steps.version.outputs.revision == '' && steps.version.outputs.version != ''
+        with:
+          client-id: ${{ vars.ATLANTIS_SUPER_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.ATLANTIS_SUPER_BOT_PRIVATE_KEY }}
+
+      - name: Commit release version
+        id: commit
+        if: steps.version.outputs.revision == '' && steps.version.outputs.version != ''
+        uses: planetscale/ghcommit-action@v0.2.20
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+        with:
+          repo: ${{ github.repository }}
+          branch: master
+          file_pattern: mobile/kmp/ui/build.gradle.kts
+          commit_message: |-
+            chore(common): version bump to ${{ steps.version.outputs.version }}
+
+            KMP-Release-Source: ${{ github.event.pull_request.merge_commit_sha }}
+            KMP-Release-Version: ${{ steps.version.outputs.version }}
+
+  publish:
+    needs: bump
     runs-on: macos-15
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: atls/shared/.github/actions/publish/kmp@master
         with:
+          revision: ${{ needs.bump.outputs.revision }}
           workingDirectory: mobile/kmp
           githubToken: ${{ secrets.GITHUB_TOKEN }}
-          gradleArguments: >
+          gradleArguments: >-
             :ui:publishAllPublicationsToGitHubPackagesRepository
+            -PkmpReleaseVersion=${{ needs.bump.outputs.version }}
+            -PkmpReleaseRevision=${{ needs.bump.outputs.revision }}
