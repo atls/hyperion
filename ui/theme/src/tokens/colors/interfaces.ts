@@ -4,6 +4,13 @@ export interface Colors {
   text: TextColors
   status: StatusColors
   elevation: ElevationColors
+  main: MainColors
+}
+
+export interface MainColors {
+  black: string
+  transparent: string
+  white: string
 }
 
 export interface ActionColors {
@@ -15,6 +22,7 @@ export interface ActionColors {
 }
 
 export interface SurfaceColors {
+  backdrop: string
   base: string
   subtle: string
   muted: string
@@ -28,6 +36,9 @@ export interface TextColors {
   tertiary: string
   muted: string
   inverse: string
+  error: string
+  placeholder: string
+  placeholderHover: string
 }
 
 export interface StatusColors {
