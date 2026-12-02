@@ -7,18 +7,68 @@ on:
     paths:
       - 'mobile/kmp/**'
 
+concurrency:
+  group: publish-kmp
+  queue: max
+
 permissions:
   contents: read
-  packages: write
 
 jobs:
-  publish:
+  bump:
     if: github.event.pull_request.merged == true
-    runs-on: macos-15
+    runs-on: ubuntu-latest
+    outputs:
+      revision: ${{ steps.release.outputs.revision }}
+      version: ${{ steps.release.outputs.version }}
     steps:
-      - uses: atls/shared/.github/actions/publish/kmp@master
+      - uses: actions/create-github-app-token@v1
+        id: app-token
         with:
-          workingDirectory: mobile/kmp
-          githubToken: ${{ secrets.GITHUB_TOKEN }}
-          gradleArguments: >
-            :ui:publishAllPublicationsToGitHubPackagesRepository
+          app-id: ${{ vars.ATLANTIS_SUPER_BOT_APP_ID }}
+          private-key: ${{ secrets.ATLANTIS_SUPER_BOT_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v6
+        with:
+          ref: master
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Commit release version
+        id: release
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          MERGE_COMMIT_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: bash .github/scripts/commit-kmp-version.sh
+
+  publish:
+    needs: bump
+    runs-on: macos-15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.bump.outputs.revision }}
+          persist-credentials: false
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Verify and publish release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_VERSION: ${{ needs.bump.outputs.version }}
+        run: bash .github/scripts/publish-kmp.sh
