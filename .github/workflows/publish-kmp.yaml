@@ -21,8 +21,8 @@ jobs:
     env:
       MERGE_COMMIT_SHA: ${{ github.event.pull_request.merge_commit_sha }}
     outputs:
-      revision: ${{ steps.previous.outputs.revision || steps.commit.outputs.commit-hash }}
-      version: ${{ steps.previous.outputs.version || steps.version.outputs.version }}
+      revision: ${{ steps.version.outputs.revision || steps.commit.outputs.commit-hash }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -30,41 +30,30 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Verify the source is on master
-        run: git merge-base --is-ancestor "$MERGE_COMMIT_SHA" HEAD
-
-      - name: Find a previous release commit
-        id: previous
-        run: >-
-          git log -1 --fixed-strings --grep="KMP-Release-Source: $MERGE_COMMIT_SHA"
-          --format='revision=%H%nversion=%(trailers:key=KMP-Release-Version,valueonly=true)'
-          -- mobile/kmp/ui/build.gradle.kts >> "$GITHUB_OUTPUT"
-
       - uses: actions/setup-java@v5
-        if: steps.previous.outputs.revision == ''
         with:
           distribution: temurin
           java-version: '21'
 
       - uses: gradle/actions/setup-gradle@v5
-        if: steps.previous.outputs.revision == ''
 
-      - name: Bump release version
+      - name: Prepare release version
         id: version
-        if: steps.previous.outputs.revision == ''
         working-directory: mobile/kmp
-        run: ./gradlew --no-daemon bumpVersion -Pmodule=ui -Pbump=minor -PversionOutputFile="$GITHUB_OUTPUT"
+        run: >-
+          ./gradlew --no-daemon bumpVersion -Pmodule=ui -Pbump=minor
+          -PkmpReleaseSource="$MERGE_COMMIT_SHA" -PversionOutputFile="$GITHUB_OUTPUT"
 
       - uses: actions/create-github-app-token@v1
         id: app-token
-        if: steps.previous.outputs.revision == ''
+        if: steps.version.outputs.revision == ''
         with:
           app-id: ${{ vars.ATLANTIS_SUPER_BOT_APP_ID }}
           private-key: ${{ secrets.ATLANTIS_SUPER_BOT_PRIVATE_KEY }}
 
       - name: Commit release version
         id: commit
-        if: steps.previous.outputs.revision == ''
+        if: steps.version.outputs.revision == ''
         uses: planetscale/ghcommit-action@v0.2.20
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
@@ -90,11 +79,6 @@ jobs:
           ref: ${{ needs.bump.outputs.revision }}
           persist-credentials: false
 
-      - name: Verify the release checkout
-        env:
-          RELEASE_REVISION: ${{ needs.bump.outputs.revision }}
-        run: test "$(git rev-parse HEAD)" = "$RELEASE_REVISION"
-
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -107,6 +91,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_VERSION: ${{ needs.bump.outputs.version }}
+          RELEASE_REVISION: ${{ needs.bump.outputs.revision }}
         run: >-
           ./gradlew --no-daemon --stacktrace :ui:publishAllPublicationsToGitHubPackagesRepository
-          -PkmpReleaseVersion="$RELEASE_VERSION"
+          -PkmpReleaseVersion="$RELEASE_VERSION" -PkmpReleaseRevision="$RELEASE_REVISION"

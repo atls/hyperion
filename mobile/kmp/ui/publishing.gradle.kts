@@ -52,14 +52,23 @@ configure<PublishingExtension> {
 }
 
 val kmpReleaseVersion = providers.gradleProperty("kmpReleaseVersion")
+val kmpReleaseRevision = providers.gradleProperty("kmpReleaseRevision")
+val checkoutRevision = providers.exec {
+    commandLine("git", "rev-parse", "HEAD")
+}.standardOutput.asText
 val generatePoms = tasks.withType<GenerateMavenPom>()
 val verifyKmpReleaseVersion = tasks.register("verifyKmpReleaseVersion") {
     dependsOn(generatePoms)
     val poms = files(providers.provider { generatePoms.map { it.destination } })
     inputs.files(poms)
     inputs.property("expectedVersion", kmpReleaseVersion)
+    inputs.property("expectedRevision", kmpReleaseRevision).optional(true)
 
     doLast {
+        kmpReleaseRevision.orNull?.let { expected ->
+            val actual = checkoutRevision.get().trim()
+            check(actual == expected) { "KMP checkout is $actual, expected release commit $expected" }
+        }
         val expected = kmpReleaseVersion.get()
         val xpath = XPathFactory.newInstance().newXPath()
         val versionPath = "/*[local-name()='project']/*[local-name()='version']"
