@@ -32,6 +32,10 @@ abstract class VersionBumpTask : DefaultTask() {
 
         file.writeText(text.replace(regex, """version = "$next""""))
 
+        project.findProperty("versionOutputFile")?.toString()?.let { outputPath ->
+            project.file(outputPath).appendText("version=$next\n")
+        }
+
         println("VERSION=$next")
     }
 }

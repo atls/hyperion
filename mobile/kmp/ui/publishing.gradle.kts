@@ -1,6 +1,10 @@
 import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.publish.maven.MavenPublication
+import org.gradle.api.publish.maven.tasks.GenerateMavenPom
+import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
+import org.xml.sax.InputSource
 import java.net.URI
+import javax.xml.xpath.XPathFactory
 
 configure<PublishingExtension> {
     publications.withType<MavenPublication>().configureEach {
@@ -44,5 +48,32 @@ configure<PublishingExtension> {
                 password = System.getenv("GITHUB_TOKEN") ?: project.findProperty("gpr.key") as String?
             }
         }
+    }
+}
+
+val kmpReleaseVersion = providers.gradleProperty("kmpReleaseVersion")
+val generatePoms = tasks.withType<GenerateMavenPom>()
+val verifyKmpReleaseVersion = tasks.register("verifyKmpReleaseVersion") {
+    dependsOn(generatePoms)
+    val poms = files(providers.provider { generatePoms.map { it.destination } })
+    inputs.files(poms)
+    inputs.property("expectedVersion", kmpReleaseVersion)
+
+    doLast {
+        val expected = kmpReleaseVersion.get()
+        val xpath = XPathFactory.newInstance().newXPath()
+        val versionPath = "/*[local-name()='project']/*[local-name()='version']"
+        check(!poms.isEmpty) { "No Maven POMs generated for verification" }
+        poms.forEach { pom ->
+            val actual = xpath.evaluate(versionPath, InputSource(pom.toURI().toString()))
+            check(actual == expected) { "KMP POM version is $actual, expected $expected: $pom" }
+        }
+        logger.lifecycle("Verified KMP POM version $expected for ${poms.files.size} publications")
+    }
+}
+
+if (kmpReleaseVersion.isPresent) {
+    tasks.withType<PublishToMavenRepository>().configureEach {
+        dependsOn(verifyKmpReleaseVersion)
     }
 }
