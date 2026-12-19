@@ -16,16 +16,16 @@ export interface Theme {
   typography: TypographyTokens
 }
 
-export const lightTheme: Theme = {
+export const lightTheme = {
   borders: borders(lightColors),
   colors: lightColors,
   elevations: elevations(lightColors),
   typography,
-}
+} satisfies Theme
 
-export const darkTheme: Theme = {
+export const darkTheme = {
   borders: borders(darkColors),
   colors: darkColors,
   elevations: elevations(darkColors),
   typography,
-}
+} satisfies Theme

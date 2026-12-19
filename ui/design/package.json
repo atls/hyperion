@@ -8,7 +8,7 @@
     "./constants": "./src/constants.ts"
   },
   "scripts": {
-    "build": "storybook build --config-dir ./src -o dist --quiet && run build:server",
+    "build": "run build:server && storybook build --config-dir ./src -o dist/storybook --quiet",
     "build:server": "yarn service build",
     "dev": "storybook dev --config-dir ./src -p 3000",
     "prepack": "run build",

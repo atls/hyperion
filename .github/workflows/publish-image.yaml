@@ -6,14 +6,23 @@ on:
       - master
     paths-ignore:
       - '.github/**'
+  workflow_dispatch:
+    inputs:
+      include:
+        description: Comma-separated workspace names or globs to publish
+        required: true
+        type: string
 
 jobs:
   release:
     uses: atls/shared/.github/workflows/pack-image.yaml@master
-    permissions: write-all
+    permissions:
+      contents: read
+      packages: write
     with:
-      registryURL: 'cr.yandex'
-      registryUser: 'json_key'
+      registryURL: ghcr.io
+      registryUser: ${{ github.repository_owner }}
+      project: ${{ github.repository_owner }}
+      include: ${{ inputs.include || '' }}
     secrets:
-      registryKey: ${{ secrets.YCR_KEYFILE }}
-      project: ${{ secrets.YCR_PROJECT_ID }}
+      registryKey: ${{ secrets.GITHUB_TOKEN }}

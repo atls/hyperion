@@ -1,6 +1,6 @@
 {
   "name": "@atls-ui-parts/select",
-  "version": "1.2.2",
+  "version": "2.0.1",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/atls/hyperion.git",
@@ -18,10 +18,12 @@
     "postpack": "rm -rf dist"
   },
   "dependencies": {
+    "@atls-ui-parts/icons": "workspace:*",
+    "@atls-ui-parts/listbox": "workspace:*",
     "@atls-ui-parts/theme": "workspace:*",
+    "@atls-ui/theme": "workspace:*",
     "@atls-utils/use-select": "workspace:*",
-    "clsx": "2.1.1",
-    "framer-motion": "12.43.0"
+    "clsx": "2.1.1"
   },
   "devDependencies": {
     "@atls-ui-parts/layout": "workspace:*",

@@ -11,6 +11,7 @@ export interface StringValueProps {
 
 export interface UseStringValueOptions extends StringValueProps {
   normalize?: (value: string) => string
+  normalizeEdit?: (input: HTMLInputElement, previousValue: string, inputType?: string) => void
   ref?: Ref<HTMLInputElement>
 }
 

@@ -5,7 +5,7 @@
   "license": "BSD-3-Clause",
   "type": "module",
   "scripts": {
-    "build": "storybook build --config-dir ./src -o dist --quiet && run build:server",
+    "build": "run build:server && storybook build --config-dir ./src -o dist/storybook --quiet",
     "build:server": "yarn service build",
     "dev": "storybook dev --config-dir ./src -p 3001",
     "prepack": "run build",

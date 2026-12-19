@@ -107,16 +107,24 @@ export const Base: StoryObj<PopoverStoryProps> = {
     open: false,
     interactiveContent: false,
   },
-  play: async ({ canvasElement }) => {
+  play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement)
     const body = within(canvasElement.ownerDocument.body)
     const trigger = canvas.getByRole('button', { name: 'Trigger' })
-    await userEvent.click(trigger)
+    if (!args.open) {
+      await userEvent.click(trigger)
+    }
     const popover = await body.findByRole('dialog', { name: 'Trigger' })
     await waitFor(async () => {
       await expect(popover).toBeVisible()
     })
-    await expect(popover).toHaveTextContent('Content slot')
+    if (args.interactiveContent) {
+      const content = within(popover)
+      await expect(content.getByRole('textbox', { name: 'Popover input' })).toBeVisible()
+      await expect(content.getByRole('button', { name: 'Increment' })).toBeVisible()
+    } else {
+      await expect(popover).toHaveTextContent('Content slot')
+    }
     await userEvent.keyboard('{Escape}')
     await waitFor(async () => {
       await expect(trigger).toHaveFocus()

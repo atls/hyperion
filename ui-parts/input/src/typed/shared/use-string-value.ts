@@ -13,6 +13,7 @@ const identity = (value: string): string => value
 export const useStringValue = ({
   defaultValue = '',
   normalize = identity,
+  normalizeEdit,
   onChange,
   onValueChange,
   ref,
@@ -70,11 +71,25 @@ export const useStringValue = ({
   }
 
   const handleChange: ChangeEventHandler<HTMLInputElement> = (event) => {
-    const normalizedValue = normalize(event.currentTarget.value)
+    const input = event.currentTarget
+    const { nativeEvent } = event
 
-    if (normalizedValue !== event.currentTarget.value) {
-      event.currentTarget.value = normalizedValue
+    if (normalizeEdit) {
+      const inputType =
+        'inputType' in nativeEvent && typeof nativeEvent.inputType === 'string'
+          ? nativeEvent.inputType
+          : undefined
+
+      normalizeEdit(input, resolvedValue, inputType)
+    } else {
+      const normalizedValue = normalize(input.value)
+
+      if (normalizedValue !== input.value) {
+        input.value = normalizedValue
+      }
     }
+
+    const normalizedValue = input.value
 
     onChange?.(event)
     setValue(normalizedValue)
