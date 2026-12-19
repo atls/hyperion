@@ -2,6 +2,7 @@ import type { PaginationAnimation }     from './interfaces.js'
 
 import { animations }                   from '@atls-ui/theme/tokens'
 
+import { FLOW_DURATION }                from './constants.js'
 import { flowShapes }                   from './flow.css.js'
 import { flowParameters }               from './flow.css.js'
 import { flow }                         from './keyframes.css.js'
@@ -12,7 +13,7 @@ import { hideSurface }                  from './keyframes.css.js'
 import { paginationAnimationVariables } from './variables.css.js'
 
 const timing = {
-  animationDuration: `${animations.loopDuration.sm}ms`,
+  animationDuration: FLOW_DURATION,
   animationTimingFunction: animations.easing.linear,
   animationFillMode: 'none',
 } as const

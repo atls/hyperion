@@ -38,6 +38,17 @@ export const Pagination = ({
   const resolvedAppearance = resolvePaginationAppearance(appearance, theme)
   const { current, transition, select } = usePagination({ count, value, defaultValue, onChange })
 
+  const items = Array.from({ length: count }, (_, index) => {
+    const page = index + FIRST_PAGE
+    return { page, props: getItemProps?.(page) }
+  })
+  const source = items.find(({ page }) => page === transition.from)
+  const destination = items.find(({ page }) => page === transition.to)
+  const transitionAnimation =
+    source && destination && !disabled && !source.props?.disabled && !destination.props?.disabled
+      ? animation
+      : false
+
   return (
     <Container
       {...props}
@@ -45,33 +56,27 @@ export const Pagination = ({
       className={clsx(classNames?.container, className)}
       shape={shape.container}
     >
-      {Array.from({ length: count }, (_, index) => {
-        const page = index + FIRST_PAGE
-        const itemProps = getItemProps?.(page)
-        return (
-          <Item
-            {...itemProps}
-            key={page}
-            aria-label={itemProps?.['aria-label'] ?? getItemLabel(page)}
-            disabled={disabled || itemProps?.disabled}
-            selected={current === page}
-            page={page}
-            shape={shape.item}
-            appearance={resolvedAppearance.item}
-            transition={transition}
-            className={clsx(classNames?.item, itemProps?.className)}
-            indicatorClassName={classNames?.indicator}
-            indicatorAppearance={resolvedAppearance.indicator}
-            animation={
-              transition.from >= FIRST_PAGE && transition.from <= count ? animation : false
-            }
-            onClick={(event) => {
-              itemProps?.onClick?.(event)
-              if (!event.defaultPrevented) select(page)
-            }}
-          />
-        )
-      })}
+      {items.map(({ page, props: itemProps }) => (
+        <Item
+          {...itemProps}
+          key={page}
+          aria-label={itemProps?.['aria-label'] ?? getItemLabel(page)}
+          disabled={disabled || itemProps?.disabled}
+          selected={current === page}
+          page={page}
+          shape={shape.item}
+          appearance={resolvedAppearance.item}
+          transition={transition}
+          className={clsx(classNames?.item, itemProps?.className)}
+          indicatorClassName={classNames?.indicator}
+          indicatorAppearance={resolvedAppearance.indicator}
+          animation={transitionAnimation}
+          onClick={(event) => {
+            itemProps?.onClick?.(event)
+            if (!event.defaultPrevented) select(page)
+          }}
+        />
+      ))}
     </Container>
   )
 }

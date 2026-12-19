@@ -7,14 +7,20 @@ import type { PaginationProps }     from '../index.js'
 
 import { useArgs }                  from 'storybook/preview-api'
 
+import { ThemeProvider }            from '@atls-ui-parts/theme'
+import { darkTheme }                from '@atls-ui/theme'
+import { lightTheme }               from '@atls-ui/theme'
 import { animations }               from '@atls-ui/theme/tokens'
 
 import { Pagination }               from '../index.js'
+import { FLOW_DURATION }            from '../indicator/animation/constants.js'
 import { paginationAnimations }     from '../index.js'
 import { paginationShapes }         from '../index.js'
 import { fadeEnter }                from './styles.css.js'
 import { fadeLeave }                from './styles.css.js'
 import { previewStyles }            from './styles.css.js'
+
+const themes = { light: lightTheme, dark: darkTheme }
 
 const storyAnimations = {
   ...paginationAnimations,
@@ -32,6 +38,7 @@ const storyAnimations = {
 }
 
 type StoryArgs = PaginationProps & {
+  theme: keyof typeof themes
   controlled: boolean
   paused: boolean
   phase: number
@@ -44,13 +51,14 @@ const meta: Meta<StoryArgs> = {
   component: Pagination,
   tags: ['autodocs'],
   args: {
+    theme: 'light',
     count: 4,
     value: 3,
     disabled: false,
     controlled: true,
     paused: false,
     phase: 50,
-    duration: `${animations.loopDuration.sm}ms`,
+    duration: FLOW_DURATION,
     easing: animations.easing.linear,
     shape: paginationShapes.default,
     appearance: 'default',
@@ -58,6 +66,7 @@ const meta: Meta<StoryArgs> = {
     'aria-label': 'Pagination',
   },
   argTypes: {
+    theme: { control: 'select', options: Object.keys(themes) },
     count: { control: { type: 'number', min: 0, step: 1 } },
     value: { control: { type: 'number', min: 1, step: 1 } },
     disabled: { control: 'boolean' },
@@ -77,6 +86,7 @@ const meta: Meta<StoryArgs> = {
     getItemProps: { control: false },
   },
   render: function Render({
+    theme,
     controlled,
     paused,
     phase,
@@ -97,26 +107,28 @@ const meta: Meta<StoryArgs> = {
     const configure = (layers: Readonly<Record<string, PaginationKeyframes>>) =>
       Object.fromEntries(Object.entries(layers).map(([id, layer]) => [id, configureLayer(layer)]))
     return (
-      <div className={previewStyles}>
-        <Pagination
-          {...args}
-          value={controlled ? value : undefined}
-          defaultValue={value}
-          animation={
-            animation && {
-              enter: configure(animation.enter),
-              leave: configure(animation.leave),
-              surface: animation.surface && {
-                enter: animation.surface.enter && configureLayer(animation.surface.enter),
-                leave: animation.surface.leave && configureLayer(animation.surface.leave),
-              },
+      <ThemeProvider theme={themes[theme]}>
+        <div className={previewStyles} style={{ background: themes[theme].colors.surface.base }}>
+          <Pagination
+            {...args}
+            value={controlled ? value : undefined}
+            defaultValue={value}
+            animation={
+              animation && {
+                enter: configure(animation.enter),
+                leave: configure(animation.leave),
+                surface: animation.surface && {
+                  enter: animation.surface.enter && configureLayer(animation.surface.enter),
+                  leave: animation.surface.leave && configureLayer(animation.surface.leave),
+                },
+              }
             }
-          }
-          onChange={(nextValue) => {
-            updateArgs({ value: nextValue })
-          }}
-        />
-      </div>
+            onChange={(nextValue) => {
+              updateArgs({ value: nextValue })
+            }}
+          />
+        </div>
+      </ThemeProvider>
     )
   },
 }
