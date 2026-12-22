@@ -1,8 +1,7 @@
 name: Publish KMP Library
 
 on:
-  pull_request_target:
-    types: [closed]
+  push:
     branches: [master]
     paths:
       - 'mobile/kmp/**'
@@ -16,17 +15,21 @@ permissions:
 
 jobs:
   bump:
-    if: github.event.pull_request.merged == true
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/master' &&
+      github.workflow_ref == 'atls/hyperion/.github/workflows/publish-kmp.yaml@refs/heads/master' &&
+      !contains(fromJSON('[174092099,370897309]'), fromJSON(github.actor_id))
     runs-on: ubuntu-latest
     env:
-      MERGE_COMMIT_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+      MERGE_COMMIT_SHA: ${{ github.sha }}
     outputs:
-      revision: ${{ steps.version.outputs.revision || steps.commit.outputs.commit-hash }}
+      revision: ${{ steps.version.outputs.revision }}
       version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          ref: master
+          ref: ${{ github.sha }}
           fetch-depth: 32
           persist-credentials: false
 
@@ -44,31 +47,68 @@ jobs:
           ./gradlew --no-daemon bumpVersion -Pmodule=ui -Pbump=minor
           -PkmpReleaseSource="$MERGE_COMMIT_SHA" -PversionOutputFile="$GITHUB_OUTPUT"
 
-      - uses: actions/create-github-app-token@v3.4.0
-        id: app-token
+      - uses: actions/upload-artifact@v7
         if: steps.version.outputs.revision == '' && steps.version.outputs.version != ''
         with:
-          client-id: ${{ vars.ATLANTIS_SUPER_BOT_CLIENT_ID }}
-          private-key: ${{ secrets.ATLANTIS_SUPER_BOT_PRIVATE_KEY }}
+          name: kmp-version
+          path: mobile/kmp/ui/build.gradle.kts
+          if-no-files-found: error
+
+  commit:
+    needs: bump
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/master' &&
+      github.workflow_ref == 'atls/hyperion/.github/workflows/publish-kmp.yaml@refs/heads/master' &&
+      !contains(fromJSON('[174092099,370897309]'), fromJSON(github.actor_id)) &&
+      needs.bump.outputs.revision == '' &&
+      needs.bump.outputs.version != ''
+    runs-on:
+      group: atls-publish
+      labels: atls-publish
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      revision: ${{ steps.commit.outputs.revision }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: kmp-version
+          path: mobile/kmp/ui
+
+      - name: Read Jetfire token
+        uses: atls/shared/.github/actions/jetfire-token@master
+        id: jetfire
+        with:
+          role: atls-jetfire-publish-hyperion-kmp
+          profile: publish-hyperion
+
+      - name: Stage the version file
+        run: git add -- mobile/kmp/ui/build.gradle.kts
 
       - name: Commit release version
         id: commit
-        if: steps.version.outputs.revision == '' && steps.version.outputs.version != ''
-        uses: planetscale/ghcommit-action@v0.2.20
-        env:
-          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+        uses: atls/shared/.github/actions/commit-version@master
         with:
-          repo: ${{ github.repository }}
-          branch: master
-          file_pattern: mobile/kmp/ui/build.gradle.kts
-          commit_message: |-
-            chore(common): version bump to ${{ steps.version.outputs.version }}
+          token: ${{ steps.jetfire.outputs.token }}
+          message: |-
+            chore(common): version bump to ${{ needs.bump.outputs.version }}
 
-            KMP-Release-Source: ${{ github.event.pull_request.merge_commit_sha }}
-            KMP-Release-Version: ${{ steps.version.outputs.version }}
+            KMP-Release-Source: ${{ github.sha }}
+            KMP-Release-Version: ${{ needs.bump.outputs.version }}
 
   publish:
-    needs: bump
+    needs: [bump, commit]
+    if: >-
+      !cancelled() && needs.bump.result == 'success' &&
+      (needs.commit.result == 'success' ||
+       (needs.commit.result == 'skipped' && needs.bump.outputs.revision != ''))
     runs-on: macos-15
     permissions:
       contents: read
@@ -76,10 +116,10 @@ jobs:
     steps:
       - uses: atls/shared/.github/actions/publish/kmp@master
         with:
-          revision: ${{ needs.bump.outputs.revision }}
+          revision: ${{ needs.commit.outputs.revision || needs.bump.outputs.revision }}
           workingDirectory: mobile/kmp
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           gradleArguments: >-
             :ui:publishAllPublicationsToGitHubPackagesRepository
             -PkmpReleaseVersion=${{ needs.bump.outputs.version }}
-            -PkmpReleaseRevision=${{ needs.bump.outputs.revision }}
+            -PkmpReleaseRevision=${{ needs.commit.outputs.revision || needs.bump.outputs.revision }}
